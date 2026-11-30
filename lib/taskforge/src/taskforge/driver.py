@@ -12,7 +12,7 @@ import os
 import subprocess
 import sys
 import traceback
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 
@@ -25,6 +25,7 @@ from rigging.secrets import get_secret, list_secret_names, require_secret
 from taskcompendium.models import TaskSpec
 
 from taskforge.checkpoint import CheckpointSink
+from taskforge.config import WorkspaceHydration
 from taskforge.coordinator import reasons, run_workpiece
 from taskforge.effects.events import StageCompleted
 from taskforge.effects.issues import Hold, LogFailure, Restart, Transient
@@ -238,7 +239,8 @@ def check_seed(published: Path, initial: Workpiece) -> None:
         raise ValueError(f"{published} was published for another version of this input; use a new --output")
 
 
-async def one(args: argparse.Namespace) -> None:
+async def one(args: argparse.Namespace, *, workspace: WorkspaceHydration = WorkspaceHydration()) -> None:
+    """Run one native lifecycle with deterministic caller-supplied author files."""
     configure_coreweave_s3()
     _, policy = run_policy(args.policy)
     initial = seed(args.inputs, policy)
@@ -279,6 +281,7 @@ async def one(args: argparse.Namespace) -> None:
                 policy.setting("provider.pool", str),
             )
             async with runtime(policy, args.arm, source, get_secret("PARALLEL_API_KEY") or "") as (config, resources):
+                config = replace(config, workspace=workspace)
                 wp = await run_workpiece(initial, config, resources, log, install=install)
     except* (Hold, Restart, Transient, LogFailure) as error:
         wp = wp.with_(terminal=Terminal.HELD, decisions=(*wp.decisions, Incomplete(reasons(error))))
