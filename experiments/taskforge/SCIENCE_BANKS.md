@@ -40,7 +40,8 @@ is separate from their original generation stopping strategies.
 Prepare locally without model calls. Archives and outputs stay private:
 
 ```bash
-uv run --frozen --package marin-taskforge --package marin-zephyr python -m \
+uv sync --frozen --package marin-taskforge --package marin-zephyr
+uv run --frozen --no-sync --package marin-taskforge python -m \
   experiments.taskforge.science_banks prepare \
   --bank 8k /private/8k.tar.gz <published-sha256> \
   --bank 32k /private/32k.tar.gz <published-sha256> \
@@ -67,6 +68,11 @@ python -m experiments.taskforge.science_banks run \
   --output s3://<private-prefix>/smoke-summary \
   --name science-bank-smoke --workers 2
 ```
+
+The shard runner must accept `(items, ShardInfo)` on current Zephyr. Its local
+regression test uses a nonempty source filtered within the shard, so the real
+mapper executes without launching a lifecycle. An empty source alone is
+optimized away and would not test this boundary.
 
 The workers run real native Taskforge lifecycles in subprocesses. Check the
 published native `status.json`, `workpiece.json`, and event streams before

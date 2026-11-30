@@ -31,7 +31,7 @@ from taskforge.config import WorkspaceHydration
 from taskforge.driver import one
 from taskforge.model.proposal import Environment, SourceKind, SourceRef, parse, render
 from zephyr.context import ZephyrContext
-from zephyr.dataset import Dataset
+from zephyr.dataset import Dataset, ShardInfo
 
 RESOURCES = TypeAdapter(tuple[TaskResource, ...])
 
@@ -183,7 +183,7 @@ def hydration(row: BankInput) -> WorkspaceHydration:
     return WorkspaceHydration(files)
 
 
-def run_shard(rows: Iterable[dict]) -> Iterator[dict]:
+def run_shard(rows: Iterable[dict], _info: ShardInfo) -> Iterator[dict]:
     """Run each full lifecycle in a clean subprocess; retain every failure row."""
     for row in rows:
         command = [sys.executable, "-u", "-m", "experiments.taskforge.science_banks", "one", "--row", json.dumps(row)]

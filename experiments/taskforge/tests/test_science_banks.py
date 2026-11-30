@@ -7,6 +7,7 @@ import tarfile
 from pathlib import Path
 
 import pytest
+from fray.local_backend import LocalClient
 from taskforge.driver import check_seed
 from taskforge.model.proposal import (
     REQUIRED_HEADINGS,
@@ -23,11 +24,14 @@ from taskforge.model.proposal import (
     render,
 )
 from taskforge.model.workpiece import WORKPIECE, Workpiece
+from zephyr.context import ZephyrContext
+from zephyr.dataset import Dataset
 
 from experiments.taskforge.science_banks import (
     canonical,
     convert_archive,
     hydration,
+    run_shard,
     sha256,
     write_new,
 )
@@ -118,3 +122,21 @@ def test_archive_pin_rejects_replaced_bank(archive: tuple[Path, str], tmp_path: 
     with pytest.raises(ValueError, match="archive hash"):
         convert_archive(path, digest, "8k", target, str(target), EXCLUSIONS)
     assert not target.exists()
+
+
+def test_real_zephyr_shard_invocation_before_any_lifecycle(tmp_path: Path) -> None:
+    # A genuinely empty source is optimized away. A nonempty source filtered
+    # inside the shard forces Zephyr to invoke the real mapper with ShardInfo,
+    # but never starts a lifecycle subprocess or requires model credentials.
+    graph = Dataset.from_list([{"run": False}]).filter(lambda row: row["run"]).map_shard(run_shard)
+    client = LocalClient()
+    try:
+        with ZephyrContext(
+            client=client,
+            max_workers=1,
+            chunk_storage_prefix=str(tmp_path / "chunks"),
+            name="science-bank-empty-shard",
+        ) as context:
+            assert context.execute(graph).results == []
+    finally:
+        client.shutdown()
