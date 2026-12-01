@@ -7,7 +7,9 @@ abandon. Every effect (model call, shell command, file read, grade) is recorded 
 so a crashed workpiece resumes by replay: model calls come back from the log, commands are
 re-executed on a fresh machine.
 
-This file covers how to run it.
+This file covers the native runtime. For a new notebook, repository or paper,
+start with the [source-to-task guide](../../docs/tutorials/build-science-tasks.md)
+and its credential-free example in the [experiment README](../../experiments/taskforge/README.md).
 
 ## Layout
 
@@ -67,7 +69,8 @@ rather than resuming another version's event stream; use a new `--output` for a 
 
 ## Running on the cluster
 
-Everything runs as Iris jobs on `cw-rno2a`. The entry point is the launcher, which submits one
+Native lifecycles run as Iris jobs on CoreWeave. The launcher defaults to `cw-rno2a`;
+set `--target-cluster` to match the model relay and storage region. The entry point is the launcher, which submits one
 driver job per shard; each driver works through its share of the proposals with `--concurrency`
 workpieces in flight, one shellbox Iris sandbox per machine.
 
@@ -247,7 +250,8 @@ says why.
 
 ## Running locally
 
-Only the tests run locally; the pipeline does not.
+Tests and source-packet preparation run locally without credentials. Native authoring
+and validation require Iris; do not run untrusted source code on the local host.
 
 ```bash
 uv run --frozen --package marin-taskforge --group test pytest lib/taskforge/tests -q -p no:cacheprovider
@@ -261,7 +265,9 @@ backend failed three times.
 
 ## Known limits
 
-- `container` proposals are skipped until image support exists beyond the pinned image.
+- Container proposals require `proposals.environments` to include `container`; the
+  default overlay skips them. Generated tasks use the pinned image; source-task
+  repair can admit the source task's own pinned images (see Environments).
 - Bubblewrap cannot run unprivileged in an Iris Kubernetes task (#10692); the verifier machine
   is a long-lived shellbox Iris sandbox.
 - A cancelled driver publishes no final snapshot for its in-flight workpieces; the next launch

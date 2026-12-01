@@ -67,6 +67,7 @@ To get started with Marin:
 - [Install](docs/tutorials/installation.md) Marin.
 - Train a [tiny language model](docs/tutorials/first-experiment.md) using Marin.
 - See how to run a much larger [DCLM 1B/1x](docs/tutorials/train-an-lm.md) experiment using Marin.
+- Build science tasks from [notebooks, repositories and papers with Taskforge](docs/tutorials/build-science-tasks.md).
 - See a [summary of the experiments](docs/reports/index.md) we've run.
 - Join the [Marin Discord](https://discord.gg/J9CTk7pqcM) to chat with the community.
 

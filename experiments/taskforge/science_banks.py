@@ -152,6 +152,63 @@ def convert_bank(
     return tuple(rows)
 
 
+def prepare_source(
+    proposal_path: Path, source_directory: Path, label: str, destination: Path, published_root: str
+) -> BankInput:
+    """Bind a curated local source packet and proposal to a replay-safe author workspace.
+
+    This only packages operator-reviewed inputs. It does not fetch sources, run
+    notebooks, generate proposals, or certify that attachments are answer-free.
+    """
+    if not label or PurePosixPath(label).name != label or label in (".", ".."):
+        raise ValueError("Source label must be a single path component")
+    original = proposal_path.read_bytes()
+    native = parse(original.decode())
+    if native.header.environment is not Environment.CONTAINER or native.header.null_reason is not None:
+        raise ValueError("Source packets require a non-null container proposal")
+    if not source_directory.is_dir() or source_directory.is_symlink():
+        raise ValueError("Source directory must be a regular curated directory")
+    payloads = {}
+    for path in sorted(source_directory.rglob("*")):
+        relative = path.relative_to(source_directory)
+        if path.is_symlink() or any(part.startswith(".") for part in relative.parts):
+            raise ValueError("Curate the packet first: no symlinks or hidden paths: " + str(relative))
+        if path.is_dir():
+            continue
+        if not path.is_file():
+            raise ValueError("Source packets require regular files: " + str(relative))
+        payloads["source/" + relative.as_posix()] = path.read_bytes()
+    if not payloads or set(native.header.resources) - payloads.keys():
+        raise ValueError("Attach source files and declare resources as source/<relative-path>")
+    binding = {
+        "original_source": json.loads(original)["header"]["source"],
+        "proposal_sha256": sha256(original),
+        "files": {name: sha256(raw) for name, raw in payloads.items()},
+        "clearance": "operator-curated inputs; independent scientific and release review required",
+    }
+    cid = sha256(canonical(binding))
+    files = tuple(inline_resource("workspace/" + name, raw) for name, raw in payloads.items())
+    files += (inline_resource("workspace/source-binding.json", canonical(binding)),)
+    workspace = RESOURCES.dump_json(files, indent=2)
+    digest = sha256(workspace)
+    header = replace(
+        native.header,
+        id=label + "-" + cid,
+        source=SourceRef(native.header.source.kind, native.header.source.ref, "sha256:" + digest),
+    )
+    base = destination / label
+    write_new(base / f"{cid}.proposal.json", render(replace(native, header=header)).encode())
+    write_new(base / f"{cid}.workspace.json", workspace)
+    write_new(base / f"{cid}.original-proposal.json", original)
+    return BankInput(
+        label,
+        cid,
+        f"{published_root}/{label}/{cid}.proposal.json",
+        f"{published_root}/{label}/{cid}.workspace.json",
+        digest,
+    )
+
+
 def convert_archive(
     archive: Path, expected_sha256: str, label: str, destination: Path, published_root: str, exclusions: dict
 ) -> tuple[BankInput, ...]:
@@ -223,6 +280,14 @@ def main() -> None:
     prepare.add_argument("--destination", type=Path, required=True)
     prepare.add_argument("--published-root", required=True)
     prepare.add_argument("--exclusions", type=Path, required=True)
+    source = commands.add_parser("prepare-source", help="Package a curated source directory without model calls")
+    source.add_argument("--proposal", type=Path, required=True)
+    source.add_argument("--source-directory", type=Path, required=True)
+    source.add_argument("--label", required=True)
+    source.add_argument("--destination", type=Path, required=True)
+    source.add_argument("--published-root", required=True)
+    source.add_argument("--output", required=True, help="Native result root, separate from the input packet")
+    source.add_argument("--policy", required=True, help="Frozen native policy overlay path or URI")
     single = commands.add_parser("one")
     single.add_argument("--row", required=True)
     single.add_argument("--resume-held", action="store_true", help="Explicitly recover this input's native held log")
@@ -232,6 +297,15 @@ def main() -> None:
     run.add_argument("--name", required=True)
     run.add_argument("--workers", type=int, required=True)
     args = parser.parse_args()
+    if args.command == "prepare-source":
+        item = prepare_source(
+            args.proposal, args.source_directory, args.label, args.destination, args.published_root.rstrip("/")
+        )
+        write_new(args.destination / "inputs.json", INPUTS.dump_json((item,), indent=2))
+        row = {"input": json.loads(TypeAdapter(BankInput).dump_json(item)), "output": args.output, "policy": args.policy}
+        write_new(args.destination / "rows.json", canonical([row]))
+        print(json.dumps({"proposals": 1, "rows": str(args.destination / "rows.json"), "science_cleared": 0}))
+        return
     if args.command == "prepare":
         rows = []
         exclusions = json.loads(args.exclusions.read_bytes())

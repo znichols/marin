@@ -76,6 +76,7 @@ nav:
       - Training an LM: tutorials/train-an-lm.md
       - Run Evaluations: tutorials/run-lm-evals.md
       - Add an Evaluation Benchmark: tutorials/add-evaluation.md
+      - Build Science Tasks: tutorials/build-science-tasks.md
   - Explanations:
       - The Language Modeling Pipeline: explanations/lm-pipeline.md
       - Evaluation: explanations/evaluation.md

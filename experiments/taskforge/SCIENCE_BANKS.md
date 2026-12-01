@@ -1,5 +1,8 @@
 # Frozen science banks on current Taskforge
 
+For new notebooks, repositories or papers, start with [README.md](README.md).
+This page documents the historical private archive format, not a new-user prerequisite.
+
 `science_banks.py` converts the private 8k and 32k stopping-experiment handoffs
 (42 and 237 proposals) to the current proposal schema. The 75 structural
 rejections remain in their original manifests; conversion does not repair them

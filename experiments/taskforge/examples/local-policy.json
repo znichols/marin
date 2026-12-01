@@ -1,0 +1,10 @@
+{
+  "author.model": "glm-5.3",
+  "solver.model": "glm-5.3",
+  "adversary.model": "glm-5.3",
+  "provider.pool": "high",
+  "adversary.roster": ["adversary"],
+  "proposals.environments": ["container"],
+  "proposals.verifications": ["code"],
+  "tools.web_enabled": false
+}

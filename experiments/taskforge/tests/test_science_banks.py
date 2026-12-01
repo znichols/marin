@@ -3,6 +3,9 @@
 
 import base64
 import json
+import shutil
+import subprocess
+import sys
 import tarfile
 from pathlib import Path
 
@@ -28,9 +31,11 @@ from zephyr.context import ZephyrContext
 from zephyr.dataset import Dataset
 
 from experiments.taskforge.science_banks import (
+    INPUTS,
     canonical,
     convert_archive,
     hydration,
+    prepare_source,
     run_shard,
     sha256,
     write_new,
@@ -121,6 +126,68 @@ def test_archive_pin_rejects_replaced_bank(archive: tuple[Path, str], tmp_path: 
     target = tmp_path / "converted"
     with pytest.raises(ValueError, match="archive hash"):
         convert_archive(path, digest, "8k", target, str(target), EXCLUSIONS)
+    assert not target.exists()
+
+
+def test_source_packet_cli_hydrates_without_private_artifacts(tmp_path: Path) -> None:
+    root = Path(__file__).parents[3]
+    examples = root / "experiments/taskforge/examples"
+    source = tmp_path / "source"
+    shutil.copytree(examples / "source_packet", source)
+    target = tmp_path / "prepared"
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "experiments.taskforge.science_banks",
+            "prepare-source",
+            "--proposal",
+            str(examples / "notebook.proposal.json"),
+            "--source-directory",
+            str(source),
+            "--label",
+            "notebook-demo",
+            "--destination",
+            str(target),
+            "--published-root",
+            str(target),
+            "--output",
+            str(tmp_path / "results"),
+            "--policy",
+            str(examples / "local-policy.json"),
+        ],
+        cwd=root,
+        check=True,
+        capture_output=True,
+    )
+    (row,) = INPUTS.validate_json((target / "inputs.json").read_bytes())
+    workspace = hydration(row)
+    files = {r.path: base64.b64decode(r.source.content_base64) for r in workspace.static}
+    assert files["workspace/source/measurements.csv"] == (source / "measurements.csv").read_bytes()
+    notebook = json.loads(files["workspace/source/workflow.ipynb"])
+    assert all(not cell.get("outputs") for cell in notebook["cells"])
+    runs = json.loads((target / "rows.json").read_bytes())
+    assert runs[0]["input"]["candidate_id"] == row.candidate_id
+    assert runs[0]["output"] == str(tmp_path / "results")
+    # A source edit creates a separate output/replay identity, even with the same proposal.
+    (source / "measurements.csv").write_text("sample,condition,time_hours,signal_units\nA1,control,0,99\n")
+    changed = prepare_source(
+        examples / "notebook.proposal.json", source, "notebook-demo", tmp_path / "changed", str(tmp_path / "changed")
+    )
+    assert changed.candidate_id != row.candidate_id
+    assert changed.workspace_sha256 != row.workspace_sha256
+
+
+def test_source_packet_cannot_attach_an_outside_symlink(tmp_path: Path) -> None:
+    examples = Path(__file__).parents[1] / "examples"
+    source = tmp_path / "source"
+    shutil.copytree(examples / "source_packet", source)
+    private = tmp_path / "private.txt"
+    private.write_text("do not attach this outside file")
+    (source / "outside.txt").symlink_to(private)
+    target = tmp_path / "prepared"
+    with pytest.raises(ValueError, match="symlinks"):
+        prepare_source(examples / "notebook.proposal.json", source, "notebook-demo", target, str(target))
     assert not target.exists()
 
 

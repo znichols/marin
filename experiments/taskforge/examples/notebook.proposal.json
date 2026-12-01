@@ -1,0 +1,25 @@
+{
+  "header": {
+    "id": "synthetic-notebook-demo",
+    "source": {
+      "kind": "capability",
+      "ref": "checked-in synthetic notebook demo; exclude all derivatives from training and evaluation",
+      "hash": "operator-packet-binding-replaces-this"
+    },
+    "environment": "container",
+    "verification": "code",
+    "composite": [],
+    "grounding": "unverified",
+    "research_need": "not_needed",
+    "research_reason": "The synthetic CSV, units and workflow are attached; no external lookup is required.",
+    "research": [],
+    "build": [
+      {"name": "task", "description": "Self-contained regression question with a precise JSON response contract"},
+      {"name": "grader", "description": "Compute reference values from the CSV and check every required field"},
+      {"name": "controls", "description": "Correct reference, wrong slope, wrong units, missing fields and empty response"}
+    ],
+    "resources": ["source/measurements.csv", "source/workflow.ipynb"],
+    "null_reason": null
+  },
+  "body": "## Task\nUse workspace/source/measurements.csv and workspace/source/workflow.ipynb to author one executable analysis task. Require an intercept and slope for each condition, in signal units and signal units per hour, in a strict JSON schema. Require all fields, finite numbers and exact unit labels. Exclude this demo and every derivative from training and evaluation.\n\n## Realism and workflow\nThe solver loads observations, fits a separate ordinary least-squares line for each condition and reports descriptive results. This synthetic teaching example supports no biological or causal claim.\n\n## Research plan\nAll needed data and method constraints are in the attached packet. Do not search for outside data or reported answers.\n\n## Build plan\nCompute the reference from the attached raw rows inside the isolated author sandbox. Make the task self-contained by copying only solver-needed data into TaskSpec resources. Keep reference code and expected values private. Do not present the source notebook as a completed solution.\n\n## Grader design and controls\nUse code verification. Define numeric precision and tolerance consistently; reject wrong units, missing or extra fields, non-finite values and materially wrong coefficients. Include a computed correct control, a wrong-slope control, a wrong-units control, a missing-field control and an empty response.\n\n## Risks and null conditions\nThe small example may be too easy. Keep that classification visible. Do not manufacture more observations, infer a causal effect or claim scientific clearance from native acceptance. If the inputs cannot support the question, stop with a specific reason.\n"
+}
