@@ -208,7 +208,9 @@ The keys in `defaults/policy.json`, by group. Override any of them in the overla
 - **Provider**: `provider.unavailable_wait` (a busy provider is waited out, with
   `provider.backoff_*`), `provider.stall_timeout`, `provider.max_connections`.
 - **Tools**: `tools.output_chars`; longer output is saved to `.tool-output/<digest>.txt` in the
-  workspace and the model gets the head plus the path.
+  workspace and the model gets the head plus the path. Set `tools.web_enabled` to `false` for
+  local-only authoring: web search/fetch are not offered or executable, so no web API credentials
+  are needed. The default is `true`; an enabled web call requires valid `PARALLEL_API_KEY` credentials.
 
 Prompts live in `defaults/prompts/<role>/`; the author's system prompt renders the live
 `TaskSpec` and control schemas, and the adversary's user prompt renders the task without file

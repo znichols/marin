@@ -55,6 +55,10 @@ rows are JSON objects with `input` (an entry from `inputs.json`), `output`
 (the private Taskforge root), and `policy` (a frozen native policy overlay).
 Start with one proposal per bank. Use the same policy for both: all three roles
 on `glm-5.3`, high pool, container proposals enabled, and an adversary roster.
+For these locally grounded inputs, set `tools.web_enabled` to `false`; the bank
+requires no external research and should not expose web tools backed by an absent
+optional credential. Keep a new immutable policy URI when changing this setting
+for a recovery; retain the first attempt and report which policy each attempt used.
 Do not transfer the old campaign helper's 4k authoring limits into current
 Taskforge: its native runtime manages context and output itself.
 

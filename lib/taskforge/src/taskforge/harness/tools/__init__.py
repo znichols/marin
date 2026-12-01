@@ -35,9 +35,9 @@ def standard_tools(
         GradeTool(task_path, factories, settings),
         SubmitTool(gate, task_path, controls_path),
         FinishTool(),
-        WebSearchTool(),
-        WebFetchTool(),
     )
+    if policy.setting("tools.web_enabled", bool):
+        tools += (WebSearchTool(), WebFetchTool())
     return MappingProxyType({tool.schema.name: tool for tool in tools})
 
 

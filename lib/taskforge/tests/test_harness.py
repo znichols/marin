@@ -35,6 +35,7 @@ from taskforge.harness.protocol import (
     Tool,
     ToolResult,
 )
+from taskforge.harness.tools import standard_tools
 from taskforge.harness.tools.adversary import AdversaryReport, ReportTool
 from taskforge.harness.tools.files import ReadFileTool, WriteFileTool
 from taskforge.harness.tools.finish import FinishTool
@@ -48,7 +49,7 @@ from taskforge.lowering import GRADING_MACHINE, LoweringSettings, requirements, 
 from taskforge.model.controls import CONTROLS, Candidate, Control, ControlKind, RewardBand
 from taskforge.model.llm import Completion, FinishReason, Message, Role, ToolCall, Usage
 from taskforge.model.workpiece import Conversation, Submission
-from taskforge.policy import GRADER_BASE_IMAGE
+from taskforge.policy import GRADER_BASE_IMAGE, load_policy
 from taskforge.resources.env import (
     CommandResult,
     FakeCommand,
@@ -132,6 +133,33 @@ async def test_malformed_report_and_schema_errors_recover_with_replayable_histor
     assert "call report again" in history[1].content and "failed validation" in history[3].content
     assert any(isinstance(record.event, Resolved) and record.event.value == script[0] for record in log.records)
     assert not any(isinstance(record.event, RunCommand) for record in log.records)
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+async def test_local_only_author_cannot_issue_web_effects(enabled: bool) -> None:
+    policy = load_policy(Path(__file__).parents[1] / "src/taskforge/policy/defaults").overlaid(
+        {"tools.web_enabled": enabled}
+    )
+    tools = standard_tools(
+        task_path="/workspace/task.json",
+        controls_path="/workspace/controls.json",
+        policy=policy,
+        factories={},
+        settings=LoweringSettings(GRADING_MACHINE, GRADING_MACHINE, rollout_limits()),
+        gate=accept,
+    )
+    log = EventLog()
+    ctx = Context(log=log)
+    environment(ctx)
+    client = FakeInference(
+        (call("web_search", {"query": "query"}, "search"), call("finish", {"reason": "done"}, "finish"))
+    )
+    result = await AgenticHarness(262144, LLMPolicy(), "continue", 20000).run(
+        ctx, Conversation((), tuple(tool.schema for tool in tools.values())), client, tools
+    )
+    await ctx.drain()
+    assert isinstance(result, Stopped) and result.reason is StopReason.FINISHED
+    assert any(isinstance(record.event, WebSearch) for record in log.records) is enabled
 
 
 async def test_web_transport_and_replay_cache_http_results() -> None:

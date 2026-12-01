@@ -8,6 +8,7 @@
   "budget.max_validation_retries": 2,
   "budget.max_modify_rounds": 2,
   "tools.output_chars": 20000,
+  "tools.web_enabled": true,
   "sandbox.memory_mb": 8192,
   "sandbox.output_budget_mb": 1024,
   "sandbox.source_images": [],
