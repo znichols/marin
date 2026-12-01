@@ -79,3 +79,7 @@ published native `status.json`, `workpiece.json`, and event streams before
 expanding to the full bank. Keep the driver alive while its child jobs run.
 Native event replay records recovery; do not launch overlapping owners for the
 same output identities or resume held workpieces without inspecting the cause.
+For a diagnosed held item, `one --row '<frozen-row-json>' --resume-held` explicitly
+uses native event replay for that identity. The bank map does not automatically
+resume held entries. Retain the first attempt and record the recovery job; a
+new output root is not a substitute for accounting for previous paid calls.

@@ -225,6 +225,7 @@ def main() -> None:
     prepare.add_argument("--exclusions", type=Path, required=True)
     single = commands.add_parser("one")
     single.add_argument("--row", required=True)
+    single.add_argument("--resume-held", action="store_true", help="Explicitly recover this input's native held log")
     run = commands.add_parser("run")
     run.add_argument("--rows", required=True)
     run.add_argument("--output", required=True)
@@ -254,7 +255,7 @@ def main() -> None:
             policy=row["policy"],
             arm="S",
             work_dir="science-forge-work",
-            resume_held=False,
+            resume_held=args.resume_held,
         )
         asyncio.run(one(native, workspace=workspace))
         return
